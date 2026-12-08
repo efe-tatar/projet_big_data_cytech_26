@@ -67,9 +67,27 @@ services:
     networks:
       - spark-net
 
+  postgres:
+    image: postgres:17
+    container_name: postgres
+    hostname: postgres
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_DB=nyc_taxi_dw
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      # creation.sql then insertion.sql run automatically on the first start (empty volume)
+      - ./exo3_sql_olap:/docker-entrypoint-initdb.d:ro
+    networks:
+      - spark-net
+
 networks:
   spark-net:
     driver: bridge
 
 volumes:
   rustfs-data:
+  postgres-data:
