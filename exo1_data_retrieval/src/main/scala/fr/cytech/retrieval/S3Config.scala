@@ -13,6 +13,16 @@ object S3Config {
   val RawBucket = "nyc-raw"
 
   /**
+   * Object key of a month's raw file inside the bucket,
+   * e.g. yellow/year=2024/month=01/yellow_tripdata_2024-01.parquet
+   *
+   * The year=/month= folder names let Spark add year and month columns when reading
+   * the whole yellow/ folder, and read only the months it needs (partition discovery).
+   */
+  def rawObjectKey(year: Int, month: Int): String =
+    f"yellow/year=$year%04d/month=$month%02d/${Downloader.fileName(year, month)}"
+
+  /**
    * Creates a local SparkSession able to read and write s3a:// paths on RustFS.
    *
    * The keys use the "spark.hadoop." prefix so that Spark also copies them into the Hadoop

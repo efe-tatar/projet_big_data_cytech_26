@@ -26,14 +26,14 @@ object Uploader {
   }
 
   /**
-   * Copies a local file to s3a://<bucket>/<file name> and returns the destination path.
+   * Copies a local file to s3a://<bucket>/<objectName> and returns the destination path.
    *
    * The local file is read with java.nio rather than the Hadoop local FileSystem, which would
    * require winutils.exe on Windows.
    */
-  def uploadFile(spark: SparkSession, localFile: JPath, bucket: String): Path = {
+  def uploadFile(spark: SparkSession, localFile: JPath, bucket: String, objectName: String): Path = {
     require(Files.exists(localFile), s"local file not found: ${localFile.toAbsolutePath.normalize()}")
-    uploadStream(spark, Files.newInputStream(localFile), bucket, localFile.getFileName.toString)
+    uploadStream(spark, Files.newInputStream(localFile), bucket, objectName)
   }
 
   /** Reads back an uploaded parquet file with Spark and returns its number of rows. */
