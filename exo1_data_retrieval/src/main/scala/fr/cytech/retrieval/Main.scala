@@ -10,6 +10,8 @@ import java.nio.file.{Files, Paths}
  *   sbt "run upload <year> <month>"     step 2: uploads ../data/raw/<file> to the RustFS bucket nyc-raw
  *   sbt "run ingest <year> <month>"     step 3: streams the file from the TLC website straight into
  *                                       the RustFS bucket nyc-raw, without writing it to disk
+ *
+ * In the bucket, each file is stored under yellow/year=YYYY/month=MM/ (see S3Config.rawObjectKey).
  */
 object Main {
 
@@ -39,7 +41,8 @@ object Main {
     val spark = S3Config.sparkSession("exo1-upload")
     try {
       println(s"Uploading ${localFile.toAbsolutePath.normalize()} to bucket ${S3Config.RawBucket} ...")
-      val destination = Uploader.uploadFile(spark, localFile, S3Config.RawBucket)
+      val destination = Uploader.uploadFile(
+        spark, localFile, S3Config.RawBucket, S3Config.rawObjectKey(year, month))
       println(s"Uploaded: $destination")
       println(s"Check: ${Uploader.countRows(spark, destination)} rows read back from RustFS")
     } finally spark.stop()
@@ -50,7 +53,7 @@ object Main {
     try {
       println(s"Streaming ${Downloader.url(year, month)} to bucket ${S3Config.RawBucket} ...")
       val destination = Uploader.uploadStream(
-        spark, Downloader.openStream(year, month), S3Config.RawBucket, Downloader.fileName(year, month))
+        spark, Downloader.openStream(year, month), S3Config.RawBucket, S3Config.rawObjectKey(year, month))
       println(s"Ingested: $destination")
       println(s"Check: ${Uploader.countRows(spark, destination)} rows read back from RustFS")
     } finally spark.stop()

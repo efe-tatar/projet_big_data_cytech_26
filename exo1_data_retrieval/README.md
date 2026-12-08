@@ -20,6 +20,16 @@ sbt "run ingest 2024 1"     # étape 3 : site TLC -> RustFS, sans passer par le 
 
 Les arguments sont l'année et le mois.
 
+## Organisation dans RustFS
+
+Chaque fichier est rangé par année et par mois dans le bucket `nyc-raw` :
+
+```
+nyc-raw/yellow/year=2024/month=01/yellow_tripdata_2024-01.parquet
+```
+
+Ce chemin est le point d'entrée de l'exo 2. Les dossiers `year=` et `month=` permettent à Spark d'ajouter les colonnes `year` et `month` en lisant tout le dossier `yellow/`, et de ne lire que les mois demandés.
+
 ## État
 
 - Fait : étapes 1, 2 et 3
