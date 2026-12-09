@@ -7,16 +7,16 @@ Crée les tables du Data Warehouse PostgreSQL et insère les données de référ
 
 ## Lancement
 
-Sur une base PostgreSQL, dans cet ordre :
+`docker compose up -d` à la racine du repo lance PostgreSQL (`localhost:5432`, base `nyc_taxi_dw`, `postgres` / `postgres`). Au premier démarrage, les deux scripts sont exécutés automatiquement.
+
+Pour les relancer à la main (ils suppriment et recréent les tables) :
 
 ```
-psql -U <user> -d <base> -f creation.sql
-psql -U <user> -d <base> -f insertion.sql
+docker exec -i postgres psql -U postgres -d nyc_taxi_dw -f /docker-entrypoint-initdb.d/creation.sql
+docker exec -i postgres psql -U postgres -d nyc_taxi_dw -f /docker-entrypoint-initdb.d/insertion.sql
 ```
-
-`creation.sql` supprime et recrée les tables : les deux scripts peuvent être relancés.
 
 ## État
 
-- Fait : `creation.sql`, `insertion.sql` (testés sur PostgreSQL 17)
-- À faire : service PostgreSQL dans `docker-compose.yml`
+- Fait : `creation.sql`, `insertion.sql`, service PostgreSQL dans `docker-compose.yml`
+- À faire : justification du modèle dans le rapport
