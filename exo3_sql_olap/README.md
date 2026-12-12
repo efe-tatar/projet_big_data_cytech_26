@@ -51,6 +51,11 @@ Attention : ne pas utiliser `docker compose down -v` pour repartir de zéro, cel
 
 **Constellation : une deuxième table de faits, `agg_trip_daily`.** Avec au moins deux ans de données (~85 M de courses), chaque graphique du dashboard referait un `COUNT` / `SUM` sur des dizaines de millions de lignes, et Streamlit relance tout son script à chaque clic. `agg_trip_daily` contient les mêmes faits déjà agrégés par jour (~30 fois moins de lignes) et partage les dimensions de `fact_trip`. Elle ne contient que des **mesures additives** (comptes et sommes) : on peut la ré-agréger à n'importe quel niveau (mois, arrondissement, ...) avec `SUM()`, et les moyennes se calculent au moment de la requête (`SUM(tip_amount_sum) / SUM(trip_count)`). La zone de dépose n'y est pas (265 x 265 combinaisons) : les analyses origine-destination utilisent `fact_trip`.
 
+**Annulations dans l'agrégat.** Dans les données brutes, une course remboursée ou contestée apparaît deux fois : la course, puis une ligne de montants négatifs qui l'annule (en mars 2024, 88 % des lignes à `total_amount` négatif ont cette « jumelle » positive, voir le README de l'exo 2). `fact_trip` garde les deux lignes, comme la source. Dans `agg_trip_daily` :
+- les sommes de montants portent sur toutes les lignes : elles donnent le chiffre d'affaires **net** (une course et son annulation s'annulent) ;
+- `trip_count` et les mesures de course (passagers, distance, durée) ne portent que sur les lignes à `total_amount >= 0` : une course remboursée n'est pas comptée deux fois ;
+- `reversal_count` donne le nombre de lignes d'annulation.
+
 **Petites dimensions de codes (vendeur, paiement, tarif).** La table de faits ne stocke qu'un entier, la dimension donne son libellé. Les libellés sont ainsi définis une seule fois, dans la base, et visibles par n'importe quel outil branché dessus (Streamlit, requête SQL, Tableau / Power BI). La clé étrangère garantit aussi que seuls les codes du dictionnaire de la TLC sont acceptés.
 
 **Clés naturelles.** Les clés des dimensions sont les codes de la TLC (`VendorID`, `PULocationID`, ...) et la date au format `YYYYMMDD`. Le job Spark de l'exo 2 écrit les codes tels quels, sans recherche de clé de substitution.
@@ -101,9 +106,10 @@ Sur une base de test PostgreSQL 17 temporaire :
 - dimensions : 4 vendeurs, 7 tarifs, 7 types de paiement, 8 arrondissements, 265 zones, 4018 dates ;
 - chargement de mars 2024 deux fois de suite : pas de doublons, les courses d'avril ne sont pas touchées ;
 - les totaux de `agg_trip_daily` (nombre de courses, montant total) sont égaux à ceux de `fact_trip` ;
+- annulations : deux courses de 50 $ et leurs deux annulations donnent 2 courses, 2 annulations, 0 $ de chiffre d'affaires net et une distance non doublée ;
 - erreurs attendues : mois 13 refusé, `load_id` inexistant refusé (clé étrangère), statut inconnu refusé.
 
 ## État
 
-- Fait : `creation.sql` (flocon + table agrégée + suivi des chargements + fonctions de chargement), `insertion.sql`, service PostgreSQL dans `docker-compose.yml`
+- Fait : `creation.sql` (flocon + table agrégée avec gestion des annulations + suivi des chargements + fonctions de chargement), `insertion.sql`, service PostgreSQL dans `docker-compose.yml`
 - À faire : reprendre les choix de modélisation dans le rapport (`docs/`)

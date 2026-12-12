@@ -161,6 +161,14 @@ CREATE INDEX idx_fact_trip_dropoff_location ON fact_trip (dropoff_location_id);
 -- SUM(tip_amount_sum) / SUM(trip_count). Filled by refresh_agg_month(), never by hand.
 -- The dropoff zone is left out (265 x 265 combinations); origin-destination analyses
 -- use fact_trip.
+--
+-- Reversals: a refunded or disputed trip appears in the raw data as a second row with
+-- negative amounts (in March 2024, 88 % of the rows with total_amount < 0 have a positive
+-- "twin": same vendor, times and zones). So:
+--   * amount sums include every row: they give the net revenue (a trip and its reversal cancel out);
+--   * trip_count and the trip measures (passengers, distance, duration) only use the rows with
+--     total_amount >= 0, so a refunded trip is not counted twice;
+--   * reversal_count gives the number of reversal rows.
 -- ---------------------------------------------------------------------------
 
 CREATE TABLE agg_trip_daily (
@@ -170,18 +178,23 @@ CREATE TABLE agg_trip_daily (
     rate_code_id          SMALLINT NOT NULL REFERENCES dim_rate_code (rate_code_id),
     vendor_id             SMALLINT NOT NULL REFERENCES dim_vendor (vendor_id),
 
-    trip_count            BIGINT         NOT NULL CHECK (trip_count > 0),
-    -- passenger_count can be NULL: average = passenger_count_sum / passenger_known_count
+    -- trips (total_amount >= 0) and reversal rows (total_amount < 0)
+    trip_count            BIGINT         NOT NULL CHECK (trip_count >= 0),
+    reversal_count        BIGINT         NOT NULL CHECK (reversal_count >= 0),
+    -- trip measures, over trips only; passenger_count can be NULL:
+    -- average = passenger_count_sum / passenger_known_count
     passenger_count_sum   BIGINT         NOT NULL,
     passenger_known_count BIGINT         NOT NULL,
     trip_distance_sum     NUMERIC(14, 2) NOT NULL,
     duration_minutes_sum  NUMERIC(14, 2) NOT NULL,
+    -- net amounts, over trips and reversals
     fare_amount_sum       NUMERIC(14, 2) NOT NULL,
     tip_amount_sum        NUMERIC(14, 2) NOT NULL,
     tolls_amount_sum      NUMERIC(14, 2) NOT NULL,
     total_amount_sum      NUMERIC(14, 2) NOT NULL,
 
-    PRIMARY KEY (pickup_date_id, pickup_location_id, payment_type_id, rate_code_id, vendor_id)
+    PRIMARY KEY (pickup_date_id, pickup_location_id, payment_type_id, rate_code_id, vendor_id),
+    CONSTRAINT chk_agg_not_empty CHECK (trip_count + reversal_count > 0)
 );
 
 -- ---------------------------------------------------------------------------
@@ -233,16 +246,20 @@ BEGIN
 
     INSERT INTO agg_trip_daily (
         pickup_date_id, pickup_location_id, payment_type_id, rate_code_id, vendor_id,
-        trip_count, passenger_count_sum, passenger_known_count, trip_distance_sum,
-        duration_minutes_sum, fare_amount_sum, tip_amount_sum, tolls_amount_sum,
-        total_amount_sum)
+        trip_count, reversal_count, passenger_count_sum, passenger_known_count,
+        trip_distance_sum, duration_minutes_sum, fare_amount_sum, tip_amount_sum,
+        tolls_amount_sum, total_amount_sum)
     SELECT
         pickup_date_id, pickup_location_id, payment_type_id, rate_code_id, vendor_id,
-        COUNT(*),
-        COALESCE(SUM(passenger_count), 0),
-        COUNT(passenger_count),
-        SUM(trip_distance),
-        SUM(EXTRACT(EPOCH FROM dropoff_datetime - pickup_datetime) / 60),
+        -- trips only (a reversal row is not a new trip)
+        COUNT(*) FILTER (WHERE total_amount >= 0),
+        COUNT(*) FILTER (WHERE total_amount < 0),
+        COALESCE(SUM(passenger_count) FILTER (WHERE total_amount >= 0), 0),
+        COUNT(passenger_count) FILTER (WHERE total_amount >= 0),
+        COALESCE(SUM(trip_distance) FILTER (WHERE total_amount >= 0), 0),
+        COALESCE(SUM(EXTRACT(EPOCH FROM dropoff_datetime - pickup_datetime) / 60)
+                 FILTER (WHERE total_amount >= 0), 0),
+        -- net amounts: every row
         SUM(fare_amount),
         SUM(tip_amount),
         SUM(tolls_amount),
