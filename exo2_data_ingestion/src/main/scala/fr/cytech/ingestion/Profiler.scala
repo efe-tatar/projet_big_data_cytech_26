@@ -47,6 +47,7 @@ object Profiler {
     printChecks("total_amount vs sum of its components", amountChecks, trips, total)
     printPerVendor(trips)
     printPerPaymentType(trips)
+    printReversals(trips, total)
     printDistributions(trips)
     printQuantiles(trips)
     printPickupsOutsideMonth(trips, period, outsideMonth)
@@ -184,6 +185,29 @@ object Profiler {
         percentOf(col("trip_distance") === 0).as("% distance = 0"))
       .orderBy("payment_type")
       .show(truncate = false)
+  }
+
+  /**
+   * Checks whether a negative total_amount is the reversal of another row: a positive "twin" with
+   * the same vendor, pickup and dropoff times and zones. If most negative rows have one, a refund
+   * is stored as a second row, and counting every row as a trip counts refunded trips twice.
+   */
+  private def printReversals(trips: DataFrame, total: Long): Unit = {
+    section("Negative total_amount: reversal of another row?")
+    val tripKey = Seq("VendorID", "tpep_pickup_datetime", "tpep_dropoff_datetime", "PULocationID", "DOLocationID")
+    val negatives = trips.filter(col("total_amount") < 0)
+      .select(tripKey.map(col) :+ (-col("total_amount")).as("amount"): _*)
+    val positives = trips.filter(col("total_amount") > 0)
+      .select(tripKey.map(col) :+ col("total_amount").as("amount"): _*)
+
+    val negativeCount = negatives.count()
+    val sameTrip = negatives.join(positives.select(tripKey.map(col): _*).distinct(), tripKey, "left_semi").count()
+    val sameTripAndAmount = negatives.join(positives.distinct(), tripKey :+ "amount", "left_semi").count()
+
+    printLine("rows with total_amount < 0", negativeCount, total)
+    printLine("  with a positive row for the same trip", sameTrip, total)
+    printLine("  with a positive row for the same trip and amount", sameTripAndAmount, total)
+    printLine("  without any positive row for the same trip", negativeCount - sameTrip, total)
   }
 
   /** Percentage of the rows of a group that meet `condition`, rounded to 2 decimals. */
