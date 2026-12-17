@@ -11,10 +11,12 @@ then add it to ``REGISTRY`` below. The tests train every registered model automa
 
 from taxi_fare.features import build_pipeline
 from taxi_fare.models.baseline import Mean, RouteLinear
+from taxi_fare.models.lgbm import LightGBM
 
 REGISTRY = {
     "mean": Mean,
     "route_linear": RouteLinear,
+    "lightgbm": LightGBM,
 }
 
 

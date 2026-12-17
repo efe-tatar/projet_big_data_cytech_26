@@ -5,6 +5,7 @@ description = "Exercise 5: price of a NYC yellow taxi ride, predicted when getti
 requires-python = ">=3.12"
 dependencies = [
     "joblib>=1.6.0",
+    "lightgbm>=4.7.0",
     "pandas>=3.1.2",
     "pyarrow>=26.0.1",
     "scikit-learn>=1.10.0",
