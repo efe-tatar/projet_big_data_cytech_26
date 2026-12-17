@@ -172,6 +172,7 @@ def load_results(results_dir=None):
             "params": json.dumps(run_config.get("params", {})),
             "train_rows": train.get("n"),
             "actual_distance": run_config.get("use_actual_distance", False),
+            "usual_rate_code": run_config.get("usual_rate_code", False),
             "train_rmse": train.get("rmse"),
             "test_rmse": test["rmse"],
             "test_mae": test["mae"],

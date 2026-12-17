@@ -21,6 +21,7 @@ import pandas as pd
 
 from taxi_fare import evaluation
 from taxi_fare.validation import DataValidationError, validate_request_frame
+from taxi_fare.zones import load_zones, with_usual_rate_code
 
 
 def parse_args(argv=None):
@@ -45,7 +46,8 @@ def parse_args(argv=None):
     one.add_argument("--passengers", type=int, help="number of passengers (default: unknown)")
     one.add_argument("--rate-code", type=int, default=1,
                      help="1 standard, 2 JFK, 3 Newark, 4 Nassau/Westchester, 5 negotiated, "
-                          "6 group ride (default 1)")
+                          "6 group ride (default 1); ignored by the models trained with "
+                          "--usual-rate-code")
     one.add_argument("--vendor", type=int, default=2, help="taxi vendor 1, 2, 6 or 7 (default 2)")
     one.add_argument("--trip-distance", type=float,
                      help="real distance in miles, only for models trained with "
@@ -122,6 +124,8 @@ def predict(pipeline, run_config, rides):
             raise DataValidationError(
                 "this model was trained with --use-actual-distance: give the trip distance")
         clean["trip_distance"] = rides["trip_distance"].astype(float)
+    if run_config.get("usual_rate_code"):
+        clean = with_usual_rate_code(clean, load_zones())
     clean["predicted_price"] = pipeline.predict(clean).round(2)
     return clean
 

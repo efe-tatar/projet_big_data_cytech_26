@@ -14,6 +14,7 @@ from taxi_fare import config, data, evaluation
 from taxi_fare.features import ENCODINGS
 from taxi_fare.models import REGISTRY, get_model
 from taxi_fare.validation import validate_training_frame
+from taxi_fare.zones import load_zones, with_usual_rate_code
 
 
 def parse_param(text):
@@ -81,6 +82,9 @@ def parse_args(argv=None):
                         help="training trips needed to trust a zone pair in RouteStats")
     parser.add_argument("--use-actual-distance", action="store_true",
                         help="use the real trip distance (comparison only, not a real use case)")
+    parser.add_argument("--usual-rate-code", action="store_true",
+                        help="deduce the rate code from the zones instead of using the recorded "
+                             "one, which is the code at the end of the trip")
     parser.add_argument("--seed", type=int, default=config.DEFAULT_SEED)
     parser.add_argument("--run-name", help="name of the run (default: model and time)")
     parser.add_argument("--no-save-model", action="store_true",
@@ -108,6 +112,9 @@ def main(argv=None):
     test = data.prepare(args.test_months, rules, args.test_sample_frac, args.seed, args.refresh)
     validate_training_frame(train)
     validate_training_frame(test)
+    if args.usual_rate_code:
+        zones = load_zones()
+        train, test = with_usual_rate_code(train, zones), with_usual_rate_code(test, zones)
     print(f"[{name}] {len(train):,} training trips, {len(test):,} test trips")
 
     pipeline = get_model(args.model, params, encoding=args.encoding,
@@ -131,6 +138,7 @@ def main(argv=None):
         "filters": rules.to_dict(),
         "min_pair_count": args.min_pair_count,
         "use_actual_distance": args.use_actual_distance,
+        "usual_rate_code": args.usual_rate_code,
         "seed": args.seed,
         "fit_seconds": fit_seconds,
     }
