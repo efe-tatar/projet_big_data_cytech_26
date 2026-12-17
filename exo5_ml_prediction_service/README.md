@@ -149,6 +149,6 @@ Limites :
 
 ## État
 
-- Fait : projet uv, chargement et cache de `nyc-clean`, contrôles des entrées, `RouteStats`, scripts d'entraînement, de comparaison et de prédiction, modèles de référence, LightGBM, page Streamlit, tests unitaires, flake8
+- Fait : projet uv, chargement et cache de `nyc-clean`, contrôles des entrées, `RouteStats`, scripts d'entraînement, de comparaison et de prédiction, modèles de référence, LightGBM, page Streamlit, tests unitaires, flake8, partie exo 5 du rapport (`docs/exo5_prediction_prix.md`)
 - En cours : un modèle par membre (choix libre)
-- À faire : choisir le modèle final, résultats et justification de la cible dans le rapport (`docs/`)
+- À faire : choisir le modèle final avec le groupe
